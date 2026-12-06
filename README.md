@@ -72,6 +72,14 @@ the stage, executing serving every stage, and it declares every Node
 capability the work requires. Which node takes the work is
 `xmip-core-cluster`'s `place`.
 
+`unit::Declaration` is a compiled unit as the crate implementing it declares
+it (ADR-0066, amendment 2026-10-22): its name, what it can be called as, the
+stages it runs at and its settings in `xmip-core`'s one shape. It is data,
+written once beside the code, so the manifest that lists it, the check of a
+step's settings and the opening read the same one, and `configure` knows the
+standard units without linking them. Where the unit's code is linked,
+`unit::Unit` opens it for a step, handed the stage it is opened at.
+
 A System Process's declaration (ADR-0053) is TOML, its strings quoted by
 `xmip-core-library-codec`: every control character is escaped, so any name,
 location or path is one line a TOML reader takes back exactly. `Declaration`
