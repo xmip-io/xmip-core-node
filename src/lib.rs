@@ -2,6 +2,7 @@
 
 pub mod capability;
 pub mod declaration;
+pub mod executable;
 pub mod requirement;
 pub mod role;
 pub mod scope;
