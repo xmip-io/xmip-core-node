@@ -95,6 +95,22 @@ directory and the listing of every declaration standing there are
 declaration — the runtime's library forwards both as `xmip_process_declare_v1`
 and `xmip_process_declarations_v1` (`xmip_operate.h` section 13).
 
+A process also says what it is, in a person's words, under `description`
+(`Declaration::described`), since Linux and macOS keep no description of a
+process and `Get-XmipProcess` shows it on every system. The words are
+`executable`'s, stated once: `EXECUTABLES` names every executable Xmip
+builds in Rust — its package, its description, `Xmip node` for
+`xmip-service`, `Xmip command line` for `xmip`, and the purpose its icon's
+badge shows. Each binary crate's build links what it says into it on
+Windows, its icon and its version resource in one resource file
+(`linked`, through `xmip-core-library-file`'s `linked`, which reads and
+writes; this crate opens no file); `node` is what a node says,
+`Xmip node <node>, cluster <cluster>`, or `Xmip test node <node>, cluster
+<cluster>` where a test started it, which the node declares, its service is registered under
+and the System Tests give its image; `named` and `in_cluster` are the one
+way an instance is told from the rest of its kind (ADR-0053, amendment
+2026-12-06).
+
 A Node is not the Xmip Service that runs on it and not a Host Service; those
 are `xmip-core-runtime`'s. A Node does not hold cluster membership — the
 Cluster does — and it does not decide where work runs.

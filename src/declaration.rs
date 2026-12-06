@@ -19,6 +19,12 @@ use std::fmt::Write as _;
 /// The keys every declaration writes, which nothing else it says may take.
 pub const KEYS: [&str; 6] = ["name", "location", "purpose", "pid", "started_unix", "path"];
 
+/// The key a process says what it is under, in a person's words — what an
+/// operating system that keeps no description of a process cannot show
+/// (ADR-0053, amendment 2026-12-06). Its words are the executable's
+/// (`crate::executable`), naming the instance where it is one of many.
+pub const DESCRIPTION: &str = "description";
+
 /// What a System Process is for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Purpose {
@@ -141,6 +147,14 @@ impl Declaration {
 
         self.said.push((key.to_string(), value.into()));
         Ok(self)
+    }
+
+    /// The declaration saying what the process is, under [`DESCRIPTION`].
+    #[must_use]
+    pub fn described(mut self, description: impl Into<String>) -> Self {
+        self.said
+            .push((DESCRIPTION.to_string(), description.into()));
+        self
     }
 
     /// The declaration as the TOML a reader takes: the three things, which
