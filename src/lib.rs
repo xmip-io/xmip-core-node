@@ -46,14 +46,14 @@ mod tests {
         let node = Node {
             node_id: NodeId::new(1),
             name: cluster.node(0).name.clone(),
-            roles: [NodeRole::Executing, NodeRole::Operational]
+            roles: [NodeRole::WorkProcessing, NodeRole::Operational]
                 .into_iter()
                 .collect(),
             trusted: true,
         };
         assert_eq!(
             node.roles.iter().copied().collect::<Vec<_>>(),
-            vec![NodeRole::Operational, NodeRole::Executing]
+            vec![NodeRole::Operational, NodeRole::WorkProcessing]
         );
     }
 }

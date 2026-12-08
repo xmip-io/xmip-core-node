@@ -4,16 +4,19 @@ The Node: one machine in an Xmip Cluster, its `NodeRole`s and what it
 declares. It is the one declaration of what a node is for; anything else that
 needs it reads it here rather than carrying a copy (ADR-0044).
 
-`NodeRole` is that declaration (ADR-0056, amendments 2026-10-01): eight
-roles — operational, monitoring, receiving, processing, sending, executing,
-development, storage. Receiving, processing and sending serve one stage of the
-message path each, and executing is their sum, all three in one process, the
-low-latency role; storage is Xmip Storage, the doorway every other node calls
-for all storage, and serves no stage; `NodeRole::stages` says which stages a role serves, and
-`NodeRole::said` says a set of roles one way, the three together as
-executing. `NodeRole::declared` is the one parse: words separated by commas
-or `+`, each exact and lowercase only (the owner, 2026-09-24), an unknown word
-refused by name (ADR-0055); nothing is inferred from a node's name. The
+`NodeRole` is that declaration (ADR-0056, amendments 2026-10-01 and
+2026-12-08): seven roles — operational, monitoring, receiving,
+work-processing, sending, development, storage. Receiving, work processing
+and sending serve one stage of the message path each; a node declaring all
+three serves the whole path in one process, the low-latency choice, and has
+no name of its own (`NodeRole::serve_every_stage`, `Capability::serves_every_stage`);
+storage is Xmip Storage, the doorway every other node calls for all storage,
+and serves no stage. `NodeRole::stages` says which stages a role serves, and
+`NodeRole::said` says a set of roles one way, each once in declaration
+order. `NodeRole::declared` is the one parse: words separated by commas or
+`+`, each exact and lowercase only (the owner, 2026-09-24), a word of two in
+kebab case, an unknown word refused by name (ADR-0055); nothing is inferred
+from a node's name. The
 System Tests read every declaration through it, and every other surface calls
 it: the runtime's library forwards `NodeRole::WORDS`, `declared` and `stages`
 as `xmip_role_words_v1`, `xmip_role_declared_v1` and `xmip_role_stages_v1`
@@ -68,7 +71,7 @@ Port the send stage — and the Node capabilities the node must declare
 (`requiring`), `online` (`node::ONLINE`, `Requirement::online`) among them
 where the work reaches off the machine, the one Xmip asks after itself.
 `Capability::satisfies` is the one match: one of the node's roles serves
-the stage, executing serving every stage, and it declares every Node
+the stage, and it declares every Node
 capability the work requires. Which node takes the work is
 `xmip-core-cluster`'s `place`.
 

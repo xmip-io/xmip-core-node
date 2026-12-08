@@ -5,9 +5,10 @@
 //! criterion. Two things are declared here:
 //!
 //!   - **Roles** — the node's [`NodeRole`]s, the one declaration of what it
-//!     is for. Receiving, processing and sending each serve one stage of the
-//!     message path, executing serves all three in one process, and the
-//!     stages a node serves are read from its roles and nowhere else
+//!     is for. Receiving, work processing and sending each serve one stage
+//!     of the message path, a node declaring all three serves the whole path
+//!     in one process, and the stages a node serves are read from its roles
+//!     and nowhere else
 //!     (amendment 2026-10-01: the stage words a node used to declare were the
 //!     same thing under a second name, and are gone). A node that declares no
 //!     stage-serving role runs whole tests itself.
@@ -165,11 +166,12 @@ impl Capability {
         self.roles.iter().any(|role| role.stages().contains(&stage))
     }
 
-    /// Whether the node carries a Message its whole Journey in one process: the
-    /// executing role (ADR-0018 clause 10a).
+    /// Whether the node carries a Message its whole Journey in one process:
+    /// its roles serve every stage (ADR-0018 clause 10a,
+    /// [`NodeRole::serve_every_stage`]).
     #[must_use]
-    pub fn executes(&self) -> bool {
-        self.roles.contains(&NodeRole::Executing)
+    pub fn serves_every_stage(&self) -> bool {
+        NodeRole::serve_every_stage(&self.roles)
     }
 
     /// Whether the node carries an operator's act to another node — writes
@@ -199,7 +201,7 @@ impl Capability {
         Stage::ALL.into_iter().all(|stage| !self.can(stage))
     }
 
-    /// The roles as a declaration: `receiving,processing`, or the empty
+    /// The roles as a declaration: `receiving,work-processing`, or the empty
     /// string when none is declared.
     #[must_use]
     pub fn words(&self) -> String {
@@ -341,7 +343,7 @@ mod tests {
         assert_eq!(one.roles(), [NodeRole::Receiving]);
         assert_eq!(one.stages(), [Stage::Receive]);
         assert!(one.can(Stage::Receive) && !one.can(Stage::Send));
-        assert!(!one.declares_no_stage() && !one.executes());
+        assert!(!one.declares_no_stage() && !one.serves_every_stage());
 
         let two = Capability::parse(" sending + receiving ,, ").expect("both");
         assert_eq!(two.roles(), [NodeRole::Receiving, NodeRole::Sending]);
@@ -355,15 +357,28 @@ mod tests {
 
         let refusal = Capability::parse("receiving,relay").expect_err("relay is no role");
         assert!(refusal.starts_with("REFUSED"), "{refusal}");
-        assert!(refusal.contains("relay") && refusal.contains("processing"));
+        assert!(refusal.contains("relay") && refusal.contains("work-processing"));
     }
 
     #[test]
-    fn executing_serves_the_whole_path_and_a_role_off_the_path_serves_none() {
-        let whole = Capability::parse("receiving+processing+sending").expect("the three");
-        assert_eq!(whole.roles(), [NodeRole::Executing]);
+    fn the_three_serve_the_whole_path_and_a_role_off_the_path_serves_none() {
+        let whole = Capability::parse("receiving+work-processing+sending").expect("the three");
+        assert_eq!(
+            whole.roles(),
+            [
+                NodeRole::Receiving,
+                NodeRole::WorkProcessing,
+                NodeRole::Sending
+            ]
+        );
         assert_eq!(whole.stages(), Stage::ALL);
-        assert!(whole.executes());
+        assert!(whole.serves_every_stage());
+        let cluster = configure::fixture::test_cluster();
+        let node = cluster.node(0).name.as_str();
+        assert_eq!(
+            whole.entry(node),
+            format!("{node}=receiving+work-processing+sending")
+        );
 
         let watching = Capability::parse("monitoring,operational").expect("two roles");
         assert_eq!(watching.words(), "operational,monitoring");
@@ -373,7 +388,8 @@ mod tests {
     #[test]
     fn only_the_operational_role_carries_an_act_to_another_node() {
         assert!(Capability::of(&[NodeRole::Operational]).carries_acts());
-        let edge = Capability::parse("executing,monitoring,operational").expect("an edge node");
+        let edge = Capability::parse("receiving,work-processing,sending,monitoring,operational")
+            .expect("an edge node");
         assert!(edge.carries_acts());
         for alone in NodeRole::ALL
             .into_iter()
@@ -387,7 +403,8 @@ mod tests {
     #[test]
     fn only_the_monitoring_role_gathers_the_cluster() {
         assert!(Capability::of(&[NodeRole::Monitoring]).gathers());
-        let edge = Capability::parse("executing,monitoring,operational").expect("an edge node");
+        let edge = Capability::parse("receiving,work-processing,sending,monitoring,operational")
+            .expect("an edge node");
         assert!(edge.gathers());
         for alone in NodeRole::ALL
             .into_iter()
@@ -402,7 +419,7 @@ mod tests {
     /// nothing is offline (ADR-0056, amendment 2026-11-24).
     #[test]
     fn online_is_a_node_capability_and_nothing_declared_is_offline() {
-        let online = Capability::of(&[NodeRole::Processing])
+        let online = Capability::of(&[NodeRole::WorkProcessing])
             .with_declared(&[ONLINE.to_string()])
             .expect("a word");
         assert_eq!(online.declared(), [ONLINE]);
@@ -417,7 +434,7 @@ mod tests {
     #[test]
     fn node_capabilities_are_words_each_once_and_anything_else_is_refused() {
         let words = |said: &[&str]| said.iter().map(ToString::to_string).collect::<Vec<_>>();
-        let declared = Capability::of(&[NodeRole::Processing])
+        let declared = Capability::of(&[NodeRole::WorkProcessing])
             .with_declared(&words(&["order-approval-module", "erp-direct", "tls13"]))
             .expect("three words");
         assert_eq!(
@@ -455,7 +472,12 @@ mod tests {
         for capability in [
             Capability::none(),
             receiving.clone(),
-            Capability::of(&[NodeRole::Executing, NodeRole::Monitoring]),
+            Capability::of(&[
+                NodeRole::Receiving,
+                NodeRole::WorkProcessing,
+                NodeRole::Sending,
+                NodeRole::Monitoring,
+            ]),
         ] {
             let evidence = capability.evidence();
             assert_eq!(

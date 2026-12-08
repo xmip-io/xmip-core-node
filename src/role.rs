@@ -1,22 +1,26 @@
 //! What a node is for: its roles, the one declaration of them, and the one
 //! parse of a declaration (ADR-0056, amendment 2026-10-01).
 //!
-//! Eight roles. Three serve one stage of the message path each — receiving,
-//! processing, sending — and **executing is their sum**: one node, one
-//! process, a Message's whole Journey without a process hop, which is what buys
-//! latency (the owner, 2026-10-01: *Leave Executing as a sum of Receiving,
-//! Processing and Sending. Executing would be used for Low Latency*;
-//! ADR-0018 clause 10a). The other four serve no stage: operational changes
-//! runtime state, monitoring reads it, development is the System Tests', and
-//! storage is Xmip Storage, the doorway every other node calls for all
-//! storage (the owner, 2026-10-01: *to have one or more Xmip Nodes with role
-//! Storage would be a safety… Xmip could just do a round robin over Xmip
-//! Nodes roled Storage*; ADR-0056, amendment 2026-10-01, the Storage role).
+//! Seven roles. Three serve one stage of the message path each — receiving,
+//! work processing, sending (the owner, 2026-12-08: *So let's retire
+//! Executing and introduce Work Processing to be clear, other roles are
+//! Receiving and Sending*). A node declaring all three carries a Message's
+//! whole Journey in one process, without a process hop, which is what buys
+//! latency (ADR-0018 clause 10a); that is what it declares, and it has no
+//! name of its own ([`NodeRole::serve_every_stage`]). The other four serve
+//! no stage: operational changes runtime state, monitoring reads it,
+//! development is the System Tests', and storage is Xmip Storage, the
+//! doorway every other node calls for all storage (the owner, 2026-10-01:
+//! *to have one or more Xmip Nodes with role Storage would be a safety… Xmip
+//! could just do a round robin over Xmip Nodes roled Storage*; ADR-0056,
+//! amendment 2026-10-01, the Storage role).
 //!
 //! The words are exact lowercase only, the owner's rule of 2026-09-24 for the
-//! stage words this declaration replaced: `Receiving` is an unknown word. An
-//! unknown word is REFUSED, naming it and the words there are (ADR-0055);
-//! it is never dropped. Nothing is ever read out of a node's name.
+//! stage words this declaration replaced: `Receiving` is an unknown word. A
+//! word of two is written in kebab case, as every value of Xmip's
+//! configuration is: `work-processing`. An unknown word is REFUSED, naming
+//! it and the words there are (ADR-0055); it is never dropped. Nothing is
+//! ever read out of a node's name.
 
 use serde::{Deserialize, Serialize};
 
@@ -34,13 +38,11 @@ pub enum NodeRole {
     Monitoring,
     /// Serves the receive stage: a Receive Location starts here.
     Receiving,
-    /// Serves the process stage: a Subscription routes here.
-    Processing,
+    /// Serves the process stage: a Subscription routes here and a Work
+    /// Process runs here.
+    WorkProcessing,
     /// Serves the send stage: a Send Port starts here.
     Sending,
-    /// Receiving, processing and sending in one process: the low-latency
-    /// role, a Message with no process hop.
-    Executing,
     /// The System Tests': exercises Xmip from outside (ADR-0028).
     Development,
     /// Xmip Storage: serves every storage operation the other nodes call,
@@ -51,25 +53,23 @@ pub enum NodeRole {
 
 impl NodeRole {
     /// Every role, in the order a declaration is said in.
-    pub const ALL: [NodeRole; 8] = [
+    pub const ALL: [NodeRole; 7] = [
         NodeRole::Operational,
         NodeRole::Monitoring,
         NodeRole::Receiving,
-        NodeRole::Processing,
+        NodeRole::WorkProcessing,
         NodeRole::Sending,
-        NodeRole::Executing,
         NodeRole::Development,
         NodeRole::Storage,
     ];
 
     /// The words a node may declare: each role's [`name`](Self::name).
-    pub const WORDS: [&'static str; 8] = [
+    pub const WORDS: [&'static str; 7] = [
         "operational",
         "monitoring",
         "receiving",
-        "processing",
+        "work-processing",
         "sending",
-        "executing",
         "development",
         "storage",
     ];
@@ -82,9 +82,8 @@ impl NodeRole {
             Self::Operational => "operational",
             Self::Monitoring => "monitoring",
             Self::Receiving => "receiving",
-            Self::Processing => "processing",
+            Self::WorkProcessing => "work-processing",
             Self::Sending => "sending",
-            Self::Executing => "executing",
             Self::Development => "development",
             Self::Storage => "storage",
         }
@@ -96,17 +95,27 @@ impl NodeRole {
         Self::ALL.into_iter().find(|role| role.name() == word)
     }
 
-    /// The stages of the message path the role serves, in path order:
-    /// one for each of the three, all three for executing, none otherwise.
+    /// The stages of the message path the role serves, in path order: one
+    /// for each of the three stage roles, none otherwise.
     #[must_use]
     pub const fn stages(self) -> &'static [Stage] {
         match self {
             Self::Receiving => &[Stage::Receive],
-            Self::Processing => &[Stage::Process],
+            Self::WorkProcessing => &[Stage::Process],
             Self::Sending => &[Stage::Send],
-            Self::Executing => &Stage::ALL,
             Self::Operational | Self::Monitoring | Self::Development | Self::Storage => &[],
         }
+    }
+
+    /// Whether `roles` together serve every stage of the message path: a
+    /// node declaring them carries a Message its whole Journey in one
+    /// process, the low-latency choice (ADR-0018 clause 10a). The one
+    /// reading of it, from what a node declares and never from a name.
+    #[must_use]
+    pub fn serve_every_stage(roles: &[NodeRole]) -> bool {
+        Stage::ALL
+            .into_iter()
+            .all(|stage| roles.iter().any(|role| role.stages().contains(&stage)))
     }
 
     /// What a node declaring the role is for, in the words every surface
@@ -121,9 +130,8 @@ impl NodeRole {
             Self::Operational => "changes runtime state or an operational outcome",
             Self::Monitoring => "inspects runtime state: health, figures, history, lineage",
             Self::Receiving => "takes Streams in and makes Messages",
-            Self::Processing => "routes and transforms Messages by Subscription",
+            Self::WorkProcessing => "routes and transforms Messages by Subscription",
             Self::Sending => "delivers Messages out",
-            Self::Executing => "receives, processes and sends in one process",
             Self::Development => "exercises Xmip from outside",
             Self::Storage => "is the doorway to all storage: Xmip Storage",
         }
@@ -151,24 +159,18 @@ impl NodeRole {
     pub const fn serving(stage: Stage) -> Self {
         match stage {
             Stage::Receive => Self::Receiving,
-            Stage::Process => Self::Processing,
+            Stage::Process => Self::WorkProcessing,
             Stage::Send => Self::Sending,
         }
     }
 
     /// `roles` as one declaration says them: each at most once, in
-    /// [`ALL`](Self::ALL)'s order, and the three stage roles said as
-    /// executing wherever together they serve the whole path, because
-    /// executing is their sum and one thing has one name.
+    /// [`ALL`](Self::ALL)'s order.
     #[must_use]
     pub fn said(roles: &[NodeRole]) -> Vec<NodeRole> {
-        let whole = Stage::ALL
-            .into_iter()
-            .all(|stage| roles.iter().any(|role| role.stages().contains(&stage)));
         Self::ALL
             .into_iter()
-            .filter(|role| roles.contains(role) || (whole && *role == Self::Executing))
-            .filter(|role| !(whole && matches!(role.stages(), [_])))
+            .filter(|role| roles.contains(role))
             .collect()
     }
 
@@ -210,7 +212,7 @@ mod tests {
     #[test]
     fn the_words_are_the_roles_names_in_order() {
         assert_eq!(NodeRole::ALL.map(NodeRole::name), NodeRole::WORDS);
-        assert!(NodeRole::Development > NodeRole::Executing);
+        assert!(NodeRole::Development > NodeRole::Sending);
         assert!(NodeRole::Storage > NodeRole::Development);
         assert_eq!(NodeRole::Storage.stages(), []);
         for stage in Stage::ALL {
@@ -219,20 +221,26 @@ mod tests {
     }
 
     #[test]
-    fn executing_is_the_sum_of_the_three_and_said_as_one() {
-        assert_eq!(NodeRole::Executing.stages(), Stage::ALL);
+    fn the_three_stage_roles_serve_every_stage_and_are_said_each() {
+        let three = NodeRole::declared("sending + receiving, work-processing").expect("three");
         assert_eq!(
-            NodeRole::declared("sending + receiving, processing"),
-            Ok(vec![NodeRole::Executing])
+            three,
+            [
+                NodeRole::Receiving,
+                NodeRole::WorkProcessing,
+                NodeRole::Sending
+            ]
         );
+        assert!(NodeRole::serve_every_stage(&three));
         assert_eq!(
-            NodeRole::declared("executing,receiving,monitoring"),
-            Ok(vec![NodeRole::Monitoring, NodeRole::Executing])
+            NodeRole::declared("work-processing+sending"),
+            Ok(vec![NodeRole::WorkProcessing, NodeRole::Sending])
         );
-        assert_eq!(
-            NodeRole::declared("processing+sending"),
-            Ok(vec![NodeRole::Processing, NodeRole::Sending])
-        );
+        assert!(!NodeRole::serve_every_stage(&[
+            NodeRole::WorkProcessing,
+            NodeRole::Sending
+        ]));
+        assert!(!NodeRole::serve_every_stage(&[]));
         assert_eq!(NodeRole::Operational.stages(), []);
     }
 
@@ -247,9 +255,15 @@ mod tests {
              monitoring: inspects runtime state: health, figures, history, lineage"
         );
         assert_eq!(
-            NodeRole::purpose(&[NodeRole::Sending, NodeRole::Receiving, NodeRole::Processing]),
-            "executing: receives, processes and sends in one process",
-            "the three said as their sum"
+            NodeRole::purpose(&[
+                NodeRole::Sending,
+                NodeRole::Receiving,
+                NodeRole::WorkProcessing
+            ]),
+            "receiving: takes Streams in and makes Messages\n\
+             work-processing: routes and transforms Messages by Subscription\n\
+             sending: delivers Messages out",
+            "the three said each, in order"
         );
         assert_eq!(NodeRole::purpose(&[]), "declares no role");
     }
@@ -270,13 +284,15 @@ mod tests {
             NodeRole::declared("Sending + RECEIVING"),
             Err(
                 "REFUSED: no role is called Sending, RECEIVING; a node declares operational, \
-                 monitoring, receiving, processing, sending, executing, development, \
-                 storage, or nothing at all."
+                 monitoring, receiving, work-processing, sending, development, storage, or \
+                 nothing at all."
                     .to_string()
             )
         );
         let refusal = NodeRole::declared("receiving,receive").expect_err("receive is a stage");
         assert!(refusal.contains("called receive;"), "{refusal}");
+        let refusal = NodeRole::declared("work processing").expect_err("kebab case only");
+        assert!(refusal.contains("called work processing;"), "{refusal}");
         assert!(NodeRole::named("").is_none());
     }
 }

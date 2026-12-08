@@ -4,8 +4,8 @@
 //! Written where the work is configured, in the terms a node declares
 //! itself in, so an operator reads what the work needs without running it.
 //! A Receive Location requires the receive stage served and a Send Port the
-//! send stage; a node whose roles serve that stage satisfies it — the
-//! executing role serves every stage, so it satisfies both
+//! send stage; a node whose roles serve that stage satisfies it — one
+//! declaring the three stage roles serves every stage, so it satisfies both
 //! ([`Capability::can`]). Work may require Node capabilities as well, words a
 //! node must declare for what its environment gives it — a firewall opening,
 //! software installed, [`ONLINE`] for a route off the machine (ADR-0045) —
@@ -121,14 +121,14 @@ mod tests {
     }
 
     #[test]
-    fn a_role_serving_the_stage_satisfies_it_and_executing_serves_every_stage() {
+    fn a_role_serving_the_stage_satisfies_it_and_the_three_serve_every_stage() {
         let receive = Requirement::serving(Stage::Receive);
         let send = Requirement::serving(Stage::Send);
         let receiving = Capability::of(&[NodeRole::Receiving]);
-        let executing = Capability::of(&[NodeRole::Executing]);
+        let whole = Capability::of(&Stage::ALL.map(NodeRole::serving));
         assert!(receiving.satisfies(&receive));
         assert!(!receiving.satisfies(&send));
-        assert!(executing.satisfies(&receive) && executing.satisfies(&send));
+        assert!(whole.satisfies(&receive) && whole.satisfies(&send));
         assert!(!Capability::of(&[NodeRole::Storage]).satisfies(&receive));
         assert!(!Capability::none().satisfies(&send));
     }
@@ -158,7 +158,7 @@ mod tests {
         let approval = Requirement::serving(Stage::Process)
             .requiring(&words(&["order-approval-module"]))
             .expect("a word");
-        let processing = Capability::of(&[NodeRole::Processing]);
+        let processing = Capability::of(&[NodeRole::WorkProcessing]);
         assert!(!processing.satisfies(&approval), "it declares none");
         let installed = processing
             .clone()
