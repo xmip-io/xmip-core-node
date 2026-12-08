@@ -2,12 +2,12 @@
 //! operating system lists processes: its description, the product and its
 //! maker, and the purpose its icon's badge shows (ADR-0053, amendment
 //! 2026-12-06). Stated once, here, and everyone uses it: each binary
-//! crate's build links it into its executables on Windows ([`linked`]); a
-//! process says it in its declaration (`Declaration::described`), which
-//! `Get-XmipProcess` shows on every system; the runtime's registration
-//! names a node's service by it ([`node`]); and the System Tests give an
-//! image copied for one instance the words and the icon that tell it from
-//! the rest ([`named`], [`in_cluster`], [`resources`]).
+//! crate's build links it into its executables on Windows ([`linked`]), and
+//! an image the System Tests link for one instance is the same file, so it
+//! says the same (ADR-0053, amendment 2026-12-08); a process says which one
+//! it is in its declaration (`Declaration::described`; [`named`],
+//! [`in_cluster`]), which `Get-XmipProcess` shows on every system; and the
+//! runtime's registration names a node's service by it ([`node`]).
 //!
 //! The owner, 2026-12-06: *The processes that Xmip starts needs a name and
 //! a relevant description. Now I see names like .NET, what is that?*; and
@@ -108,26 +108,24 @@ pub const EXECUTABLES: [Executable; 7] = [
     SYSTEM_TEST_EXTERNAL,
 ];
 
-/// What a node whose purpose is test says it is, and its icon's purpose:
-/// a node a test started, the System Tests' among them, told apart from
-/// one doing the product's work at a glance.
-const TEST_NODE: (&str, &str) = ("Xmip test node", "test-node");
+/// What a node whose purpose is test says it is: a node a test started,
+/// the System Tests' among them, told apart from one doing the product's
+/// work at a glance.
+const TEST_NODE: &str = "Xmip test node";
 
-/// What a System Tests far end copied for one instance says it is, and
-/// its icon's purpose, by which way it carries: into Xmip, or out of it.
-const FAR_END: [(&str, &str); 2] = [
-    ("Xmip System Tests sending far end", "far-end-sender"),
-    ("Xmip System Tests receiving far end", "far-end-receiver"),
+/// What a System Tests far end says it is, by which way it carries: into
+/// Xmip, or out of it.
+const FAR_END: [&str; 2] = [
+    "Xmip System Tests sending far end",
+    "Xmip System Tests receiving far end",
 ];
 
-/// What one process says it is: its words and the purpose its icon shows.
+/// What one process says it is, in words.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Described {
-    /// Its words: `FileDescription` on Windows, `description` in its
-    /// declaration everywhere.
+    /// Its words: `description` in its declaration on every system, and
+    /// where they are its executable's own, `FileDescription` on Windows.
     pub description: String,
-    /// The purpose its icon's badge shows.
-    pub icon: &'static str,
 }
 
 /// The executable called `name`, where Xmip builds one.
@@ -156,32 +154,27 @@ pub fn in_cluster(described: &str, cluster: &str) -> String {
 }
 
 /// What the node `name` of `cluster` says it is, started for `purpose`:
-/// `Xmip node <node>, cluster <cluster>` with the node's badge, and where a
-/// test started it, `Xmip test node <node>, cluster <cluster>` with the test
-/// node's. The node says it in its declaration, the runtime names its
-/// service by it, and the System Tests give a node's image it, so all three
-/// agree.
+/// `Xmip node <node>, cluster <cluster>`, and where a test started it,
+/// `Xmip test node <node>, cluster <cluster>`. The node says it in its
+/// declaration and the runtime names its service by it, so the two agree.
 #[must_use]
 pub fn node(name: &str, cluster: &str, purpose: Purpose) -> Described {
-    let (described, icon) = match purpose {
-        Purpose::Runtime => (SERVICE.description, SERVICE.icon),
+    let described = match purpose {
+        Purpose::Runtime => SERVICE.description,
         Purpose::Test => TEST_NODE,
     };
     Described {
         description: in_cluster(&named(described, name), cluster),
-        icon,
     }
 }
 
 /// What the far end `name` of `cluster` says it is, sending into Xmip
 /// where `sends`, else receiving from it: `Xmip System Tests sending far end
-/// <far end>, cluster <cluster>` with the sender's badge.
+/// <far end>, cluster <cluster>`.
 #[must_use]
 pub fn far_end(name: &str, cluster: &str, sends: bool) -> Described {
-    let (described, icon) = FAR_END[usize::from(!sends)];
     Described {
-        description: in_cluster(&named(described, name), cluster),
-        icon,
+        description: in_cluster(&named(FAR_END[usize::from(!sends)], name), cluster),
     }
 }
 
@@ -191,14 +184,13 @@ impl Executable {
     pub fn described(&self) -> Described {
         Described {
             description: self.description.to_string(),
-            icon: self.icon,
         }
     }
 
     /// What one instance of it says it is: its words and `which` it is,
-    /// in `cluster` where it belongs to one, with its own icon. `Xmip System
-    /// Tests simulated node <node>, cluster <cluster>`; `Xmip System Tests
-    /// cluster <cluster>`.
+    /// in `cluster` where it belongs to one. `Xmip System Tests simulated
+    /// node <node>, cluster <cluster>`; `Xmip System Tests cluster
+    /// <cluster>`.
     #[must_use]
     pub fn instance(&self, which: &str, cluster: Option<&str>) -> Described {
         let description = named(self.description, which);
@@ -206,10 +198,7 @@ impl Executable {
             Some(cluster) => in_cluster(&description, cluster),
             None => description,
         };
-        Described {
-            description,
-            icon: self.icon,
-        }
+        Described { description }
     }
 }
 
@@ -222,12 +211,12 @@ pub fn icon_file(purpose: &str) -> String {
 /// What the executable `name` at `version` is given on Windows to say
 /// `described`: its icon's images and their group where `icon` holds the
 /// `.ico` its purpose names, then its version resource. What a build
-/// links, and what replaces them in an image copied for one instance.
+/// links ([`linked`]).
 ///
 /// # Errors
 /// An icon that is no icon file, or words or a version a version resource
 /// cannot carry, each named.
-pub fn resources(
+fn resources(
     name: &str,
     described: &str,
     version: &str,
@@ -335,10 +324,8 @@ mod tests {
         let (c, n) = (cluster.name.as_str(), cluster.node(0).name.as_str());
         let runtime = node(n, c, Purpose::Runtime);
         assert_eq!(runtime.description, format!("Xmip node {n}, cluster {c}"));
-        assert_eq!(runtime.icon, "node");
         let test = node(n, c, Purpose::Test);
         assert_eq!(test.description, format!("Xmip test node {n}, cluster {c}"));
-        assert_eq!(test.icon, "test-node");
     }
 
     #[test]
@@ -350,20 +337,20 @@ mod tests {
             said.description,
             format!("Xmip System Tests simulated node {n}, cluster {c}")
         );
-        assert_eq!(said.icon, "test-node");
         assert_eq!(
             SYSTEM_TEST_CLUSTER.instance(c, None).description,
             format!("Xmip System Tests cluster {c}")
         );
         // A far end is named in the cluster's [environment], not a node; any
         // name it is given is said back.
-        let sending = far_end("far", c, true);
         assert_eq!(
-            sending.description,
+            far_end("far", c, true).description,
             format!("Xmip System Tests sending far end far, cluster {c}")
         );
-        assert_eq!(sending.icon, "far-end-sender");
-        assert_eq!(far_end("far", c, false).icon, "far-end-receiver");
+        assert_eq!(
+            far_end("far", c, false).description,
+            format!("Xmip System Tests receiving far end far, cluster {c}")
+        );
     }
 
     #[test]

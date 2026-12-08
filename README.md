@@ -106,8 +106,8 @@ Windows, its icon and its version resource in one resource file
 (`linked`, through `xmip-core-library-file`'s `linked`, which reads and
 writes; this crate opens no file); `node` is what a node says,
 `Xmip node <node>, cluster <cluster>`, or `Xmip test node <node>, cluster
-<cluster>` where a test started it, which the node declares, its service is registered under
-and the System Tests give its image; `named` and `in_cluster` are the one
+<cluster>` where a test started it, which the node declares and its
+service is registered under; `named` and `in_cluster` are the one
 way an instance is told from the rest of its kind (ADR-0053, amendment
 2026-12-06).
 
