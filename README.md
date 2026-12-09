@@ -1,6 +1,6 @@
 # xmip-core-node
 
-The Node: one machine in an Xmip Cluster, its `NodeRole`s and what it
+The Node: one machine in a Xmip Cluster, its `NodeRole`s and what it
 declares. It is the one declaration of what a node is for; anything else that
 needs it reads it here rather than carrying a copy (ADR-0044).
 
@@ -44,7 +44,7 @@ names a scope holds, top first, `label` what a person reads a scope as — a
 kind by its title, a name decoded — and `beneath` writes one more beneath a
 scope (ADR-0027, amendment 2026-12-09).
 
-A scope is an Xmip URI, and the tree is its path (ADR-0027 clauses 3 and 4).
+A scope is a Xmip URI, and the tree is its path (ADR-0027 clauses 3 and 4).
 `Scope` reads one — the scheme and the authority go, a slash at either end
 is ignored, empty text is the root — `Scope::segments` splits it, and
 `Scope::contains` is the one containment rule: at and beneath, by segment,
