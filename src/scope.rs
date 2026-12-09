@@ -1,4 +1,4 @@
-//! Scope: an Xmip URI over the execution tree, and the one question every
+//! Scope: a Xmip URI over the execution tree, and the one question every
 //! reader asks of it. ADR-0027 clauses 3 and 4.
 //!
 //! A scope is `xmip://[userinfo@][host][:port]/path`, and the tree is the
