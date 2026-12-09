@@ -24,6 +24,7 @@
 //! `xmip_scope_node_v1`; until 2026-09-25 the Monitor took the first segment
 //! for the node and the prompt looked for the marker itself (row q).
 
+use crate::artifact::ArtifactKind;
 use crate::stage::Stage;
 
 /// The scheme every scope carries, lower-case: `XMIP:///<cluster>` is a
@@ -91,7 +92,7 @@ impl<'a> Scope<'a> {
     }
 
     /// The node this scope is on: the segment after the node marker beneath
-    /// the cluster, `<node>` in `xmip:///<cluster>/node/<node>/receive/tcp`.
+    /// the cluster, `<node>` in `xmip:///<cluster>/node/<node>/ReceiveLocation/tcp`.
     /// `None` for a scope on no node — the cluster, its `node` rollup, a test
     /// run at the cluster — because the cluster is never a node. Read by
     /// position, so no name is taken for a kind (open problem 25, row q).
@@ -104,16 +105,20 @@ impl<'a> Scope<'a> {
         }
     }
 
-    /// The stage of the message path this scope is on: the first stage word
-    /// beneath its node, or, on no node, beneath its cluster —
-    /// `xmip:///<cluster>/node/<node>/receive/tcp` and
-    /// `xmip:///<cluster>/round-trip/send/tcp/json` alike. A cluster's or a
-    /// node's name is never read as a stage, so a node called by a stage's
-    /// word is no stage.
+    /// The stage of the message path this scope is on: the stage of the
+    /// first artifact kind beneath its node, or, on no node, beneath its
+    /// cluster ([`ArtifactKind::stage`]) —
+    /// `xmip:///<cluster>/node/<node>/ReceivePort/Orders` and
+    /// `xmip:///<cluster>/round-trip/SendPort/tcp/json` alike (ADR-0027,
+    /// amendment 2026-12-09). A cluster's or a node's name is never read as
+    /// a kind, so a node called by a kind's word is on no stage.
     #[must_use]
     pub fn stage(self) -> Option<Stage> {
         let beneath = if self.node().is_some() { 3 } else { 1 };
-        self.segments().skip(beneath).find_map(Stage::named)
+        self.segments()
+            .skip(beneath)
+            .find_map(ArtifactKind::named)?
+            .stage()
     }
 
     /// Whether `other` is this scope or sits beneath it in the tree.
@@ -300,20 +305,33 @@ mod tests {
         let cluster = test_cluster();
         let (root, at) = (cluster.scope(), cluster.node_scope(0));
         let stage = |scope: &str| Scope::new(scope).stage();
-        assert_eq!(stage(&format!("{at}/receive/tcp")), Some(Stage::Receive));
         assert_eq!(
-            stage(&format!("{root}/round-trip/send/tcp/json")),
+            stage(&format!("{at}/ReceivePort/Orders/ReceiveLocation/OrdersIn")),
+            Some(Stage::Receive)
+        );
+        assert_eq!(stage(&format!("{at}/Subscription/x")), Some(Stage::Process));
+        assert_eq!(
+            stage(&format!("{root}/round-trip/SendPort/tcp/json")),
             Some(Stage::Send)
         );
-        // A node or a cluster called by a stage's word is no stage.
-        let (send, receive) = (Stage::Send.name(), Stage::Receive.name());
+        // A stage's word is no kind, and no scope names a stage by it.
+        assert_eq!(stage(&format!("{at}/{}/tcp", Stage::Receive.name())), None);
+        // A node or a cluster called by a kind's word is on no stage.
+        let (send, receive) = (
+            ArtifactKind::SendPort.word(),
+            ArtifactKind::ReceivePort.word(),
+        );
         assert_eq!(
-            stage(&format!("{root}/{NODE}/{send}/process/x")),
+            stage(&format!("{root}/{NODE}/{send}/WorkProcess/x")),
             Some(Stage::Process)
         );
         assert_eq!(stage(&format!("{root}/{NODE}/{send}")), None);
         assert_eq!(stage(&format!("xmip:///{receive}/filing/file")), None);
-        assert_eq!(stage(&format!("{at}/Receive")), None, "exact");
+        assert_eq!(stage(&format!("{at}/receiveport")), None, "exact");
+        assert_eq!(
+            stage(&format!("{at}/WorkProcess/w/Instance/i")),
+            Some(Stage::Process)
+        );
         assert_eq!(stage("xmip:///"), None);
     }
 

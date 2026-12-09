@@ -13,7 +13,7 @@
 //! - `*` and `?` are the only metacharacters; `[`, `]` and a backtick are
 //!   literal. No scope the estate publishes carries one.
 //! - `*` crosses a `/`, as it does in `-like`, so
-//!   `xmip:///<cluster>/*/receive` reaches a stage however deep the node
+//!   `xmip:///<cluster>/*/ReceivePort` reaches a kind however deep the node
 //!   sits.
 //! - Both sides are read as scopes first ([`Scope`]): the scheme and the
 //!   authority go and empty segments drop, so `<cluster>/node/<prefix>*`
@@ -146,9 +146,9 @@ mod tests {
     fn a_star_crosses_a_slash_and_backtracks() {
         let cluster = test_cluster();
         let (root, node) = (cluster.scope(), cluster.node_scope(0));
-        let pattern = format!("{root}/*/receive");
-        assert!(matches(&format!("{node}/receive"), &pattern));
-        assert!(!matches(&format!("{node}/receive/tcp"), &pattern));
+        let pattern = format!("{root}/*/ReceivePort");
+        assert!(matches(&format!("{node}/ReceivePort"), &pattern));
+        assert!(!matches(&format!("{node}/ReceivePort/tcp"), &pattern));
         assert!(matches(&format!("{root}/aXbXc"), "*X*X*"));
         assert!(!matches(&format!("{root}/aXb"), "*X*X*"));
     }

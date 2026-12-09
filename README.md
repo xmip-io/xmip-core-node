@@ -24,12 +24,25 @@ as `xmip_role_words_v1`, `xmip_role_declared_v1` and `xmip_role_stages_v1`
 module call rather than keep a copy.
 
 `Stage` is a stage of the message path — `receive`, `process`, `send` — and
-the scope segment it is named by; a node does not declare one. A stage says
-whether an operator may pause it (`pausable`), what a thing configured at
-it is called (`location`: Receive Location, Subscription, Send Port) and
-how a person reads it (`title`: Receive, Work Process, Send — never a bare
-Process), and its words are `xmip_stage_words_v1`, all forwarded the same
-way (`xmip_stage_title_v1`; ADR-0027, amendment 2026-11-11).
+no scope's segment: a node does not declare one, and its words name a stage
+in an Event's type, a unit's declaration and a node role. A stage says
+whether an operator may pause it (`pausable`), the kinds of artifact on it
+(`kinds`), where it begins beneath a node — a scope for each kind,
+`<node>/ReceivePort` and `<node>/ReceiveLocation` (`begins`) — the kind it
+configures and its card counts (`configured`; `location`: Receive Location,
+Subscription, Send Port) and how a person reads it (`title`: Receive, Work
+Process, Send — never a bare Process), and its words are
+`xmip_stage_words_v1`, all forwarded the same way (`xmip_stage_title_v1`;
+ADR-0027, amendments 2026-11-11 and 2026-12-09).
+
+`artifact` is how a scope names an artifact: by kind and name
+(`ArtifactKind`: `ReceivePort`, `ReceiveLocation`, `Subscription`,
+`WorkProcess`, `SendPortGroup`, `SendPort`, `SendLocation`, `Instance`),
+a Location beneath its Port, each name percent-encoded as one segment
+(`segment`) and read decoded (`name`). `artifacts` reads the kinds and
+names a scope holds, top first, `label` what a person reads a scope as — a
+kind by its title, a name decoded — and `beneath` writes one more beneath a
+scope (ADR-0027, amendment 2026-12-09).
 
 A scope is an Xmip URI, and the tree is its path (ADR-0027 clauses 3 and 4).
 `Scope` reads one — the scheme and the authority go, a slash at either end
@@ -38,7 +51,7 @@ is ignored, empty text is the root — `Scope::segments` splits it, and
 never by character. `Scope::node` is the node a scope is on — the segment
 after the `node` marker beneath the cluster, `xmip:///<cluster>/node/<name>`
 (ADR-0053), and none for a scope on no node, since the cluster is never one
-— and `Scope::stage` the stage of the message path it is on, beneath its
+— and `Scope::stage` the stage of the first kind of artifact beneath its
 node or its cluster, so no name is read as a stage. The Event filter, the
 audit, observe's snapshot and the runtime ask it alike, and the runtime's
 library forwards it as `xmip_scope_contains_v1`, `xmip_scope_parts_v1` and

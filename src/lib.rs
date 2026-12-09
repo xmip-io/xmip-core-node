@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod artifact;
 pub mod capability;
 pub mod declaration;
 pub mod executable;
@@ -11,6 +12,7 @@ pub mod standing;
 pub mod unit;
 pub mod wildcard;
 
+pub use artifact::ArtifactKind;
 pub use capability::{Capability, ONLINE};
 pub use declaration::{Declaration, Purpose};
 pub use requirement::Requirement;
