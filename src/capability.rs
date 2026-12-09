@@ -274,8 +274,7 @@ impl Capability {
             .and_then(|rest| rest.split(';').nth(1))
             .map(str::trim)
             .and_then(|named| named.strip_prefix(NODE_CAPABILITIES))
-            .map(|words| words.split(", ").collect())
-            .unwrap_or_default()
+            .map_or_default(|words| words.split(", ").collect())
     }
 
     /// The node as a run lists it: `<name>=receiving+sending`, or the bare

@@ -160,6 +160,10 @@ impl Declaration {
     /// The declaration as the TOML a reader takes: the three things, which
     /// process said so, when, and from where on disk, then what else it said.
     #[must_use]
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "writing into a String cannot fail"
+    )]
     pub fn to_toml(&self, pid: u32, started_unix: u64, path: &str) -> String {
         let mut text = format!(
             "name = {}\nlocation = {}\npurpose = {}\npid = {pid}\n\
@@ -171,7 +175,6 @@ impl Declaration {
         );
 
         for (key, value) in &self.said {
-            // Writing into a String cannot fail.
             let _ = writeln!(text, "{key} = {}", quote(value));
         }
 
