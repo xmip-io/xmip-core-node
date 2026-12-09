@@ -148,10 +148,16 @@ impl NodeRole {
         if said.is_empty() {
             return "declares no role".to_string();
         }
-        said.iter()
-            .map(|role| format!("{}: {}", role.name(), role.meaning()))
-            .collect::<Vec<_>>()
-            .join("\n")
+        let mut purpose = String::new();
+        for role in said {
+            if !purpose.is_empty() {
+                purpose.push('\n');
+            }
+            purpose.push_str(role.name());
+            purpose.push_str(": ");
+            purpose.push_str(role.meaning());
+        }
+        purpose
     }
 
     /// The role that serves exactly `stage`.

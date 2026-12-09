@@ -83,16 +83,21 @@ impl Requirement {
     /// `online`, or `nothing`.
     #[must_use]
     pub fn said(&self) -> String {
-        let serving = self.stage.map(|stage| format!("serving {}", stage.title()));
-        let said: Vec<String> = serving
-            .into_iter()
-            .chain(self.required.iter().cloned())
-            .collect();
-        if said.is_empty() {
-            "nothing".to_string()
-        } else {
-            said.join(", ")
+        let mut said = String::new();
+        if let Some(stage) = self.stage {
+            said.push_str("serving ");
+            said.push_str(stage.title());
         }
+        for word in &self.required {
+            if !said.is_empty() {
+                said.push_str(", ");
+            }
+            said.push_str(word);
+        }
+        if said.is_empty() {
+            said.push_str("nothing");
+        }
+        said
     }
 }
 
@@ -161,7 +166,6 @@ mod tests {
         let processing = Capability::of(&[NodeRole::WorkProcessing]);
         assert!(!processing.satisfies(&approval), "it declares none");
         let installed = processing
-            .clone()
             .with_declared(&words(&["erp-direct", "order-approval-module"]))
             .expect("two words");
         assert!(installed.satisfies(&approval));

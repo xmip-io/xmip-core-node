@@ -258,11 +258,11 @@ pub fn linked(
     icon: impl Fn(&str) -> Option<Vec<u8>>,
     mut link: impl FnMut(&str, &[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
-    let built: Vec<&Executable> = EXECUTABLES
+    let mut built = EXECUTABLES
         .iter()
         .filter(|executable| executable.package == package)
-        .collect();
-    if built.is_empty() {
+        .peekable();
+    if built.peek().is_none() {
         return Err(format!(
             "{package} builds no executable xmip-core-node's executable names: say there \
              what each of its executables is"

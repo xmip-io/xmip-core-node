@@ -166,6 +166,10 @@ mod tests {
         },
     };
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "it is an Open<T>, whose refusal this test unit never needs"
+    )]
     fn open(stage: Stage, read: &Read) -> Result<Box<dyn Multiplying>, String> {
         let factor = read.integer("factor");
         Ok(Box::new(Times(if stage == Stage::Send {
