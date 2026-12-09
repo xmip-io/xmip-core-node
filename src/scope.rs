@@ -134,6 +134,35 @@ impl<'a> Scope<'a> {
                 .strip_prefix(self.path)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     }
+
+    /// The stage this scope stands for whole: a node's scope and one kind
+    /// of the stage beneath it, where the stage begins (`Stage::begins`),
+    /// `<node>/SendPort` the send stage; `None` for any other scope, a kind
+    /// with a name after it among them (ADR-0027, amendment 2026-12-09).
+    #[must_use]
+    pub fn whole_stage(self) -> Option<Stage> {
+        self.node()?;
+        let mut beneath = self.segments().skip(3);
+        match (beneath.next(), beneath.next()) {
+            (Some(word), None) => ArtifactKind::named(word)?.stage(),
+            _ => None,
+        }
+    }
+
+    /// Whether this scope, paused or chosen whole, holds `other`: `other`
+    /// is at or beneath it, or this stands for a stage whole
+    /// ([`Scope::whole_stage`]) and `other` is on the same node at that
+    /// stage, beneath whichever of its kinds — a pause of the send stage
+    /// holds every Send Port and Send Location of its node.
+    #[must_use]
+    pub fn holds(self, other: Scope<'_>) -> bool {
+        self.contains(other)
+            || self.whole_stage().is_some_and(|stage| {
+                other.node().is_some()
+                    && other.node() == self.node()
+                    && other.stage() == Some(stage)
+            })
+    }
 }
 
 #[cfg(test)]
@@ -333,6 +362,45 @@ mod tests {
             Some(Stage::Process)
         );
         assert_eq!(stage("xmip:///"), None);
+    }
+
+    #[test]
+    fn a_stage_held_whole_holds_every_kind_of_it_on_its_node_and_nothing_else() {
+        let cluster = test_cluster();
+        let (at, other) = (cluster.node_scope(0), cluster.node_scope(1));
+        let send = format!("{at}/SendPort");
+        let holds = |scope: &str, other: &str| Scope::new(scope).holds(Scope::new(other));
+        assert_eq!(Scope::new(&send).whole_stage(), Some(Stage::Send));
+        assert_eq!(
+            Scope::new(&format!("{at}/ReceivePort")).whole_stage(),
+            Some(Stage::Receive)
+        );
+        assert_eq!(
+            Scope::new(&format!("{at}/SendPort/Out")).whole_stage(),
+            None
+        );
+        assert_eq!(Scope::new(&at).whole_stage(), None);
+        assert!(holds(
+            &send,
+            &format!("{at}/SendPort/Out/SendLocation/Primary")
+        ));
+        assert!(holds(&send, &format!("{at}/SendLocation/Alone")));
+        assert!(holds(
+            &format!("{at}/ReceivePort"),
+            &format!("{at}/ReceiveLocation/In")
+        ));
+        assert!(!holds(&send, &format!("{at}/ReceiveLocation/In")));
+        assert!(!holds(&send, &format!("{other}/SendPort/Out")));
+        assert!(!holds(&send, &at));
+        // A Send Port held is held by containment alone.
+        assert!(holds(
+            &format!("{at}/SendPort/Out"),
+            &format!("{at}/SendPort/Out")
+        ));
+        assert!(!holds(
+            &format!("{at}/SendPort/Out"),
+            &format!("{at}/SendPort/In")
+        ));
     }
 
     #[test]
