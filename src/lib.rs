@@ -31,6 +31,10 @@ use xcore::NodeId;
 /// declares ([`Capability`]: its roles and its Node capabilities),
 /// matched against what work requires ([`Requirement`]; ADR-0056).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "node_id is the field's name on the wire and in every configuration that writes one"
+)]
 pub struct Node {
     pub node_id: NodeId,
     pub name: String,

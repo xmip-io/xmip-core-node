@@ -13,6 +13,8 @@
 //! (the owner, 2026-10-22: *It is just an enum away what it does in what
 //! situation*).
 
+use core::fmt;
+
 use xcore::settings::{Applies, Given, Read, Settings};
 
 use crate::Stage;
@@ -79,6 +81,14 @@ pub struct Unit<T: ?Sized + 'static> {
     /// What it is.
     pub declaration: &'static Declaration,
     open: Open<T>,
+}
+
+impl<T: ?Sized + 'static> fmt::Debug for Unit<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Unit")
+            .field("declaration", &self.declaration)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<T: ?Sized + 'static> Unit<T> {
@@ -156,6 +166,10 @@ mod tests {
         },
     };
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "it is an Open<T>, whose refusal this test unit never needs"
+    )]
     fn open(stage: Stage, read: &Read) -> Result<Box<dyn Multiplying>, String> {
         let factor = read.integer("factor");
         Ok(Box::new(Times(if stage == Stage::Send {

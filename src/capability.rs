@@ -93,8 +93,14 @@ impl Capability {
     ///
     /// REFUSED, naming the word that is none, or the word named twice.
     pub fn node_capabilities(words: &[String]) -> Result<Vec<String>, String> {
-        let mut read: Vec<String> = Vec::with_capacity(words.len());
-        for word in words {
+        Self::checked(words.to_vec())
+    }
+
+    /// `words` kept as they are, where each is a Node capability and none is
+    /// named twice ([`Capability::node_capabilities`]): what a word read
+    /// here already owns is not copied again.
+    fn checked(words: Vec<String>) -> Result<Vec<String>, String> {
+        for (at, word) in words.iter().enumerate() {
             let inner = word
                 .bytes()
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
@@ -106,14 +112,13 @@ impl Capability {
                      a digit"
                 ));
             }
-            if read.contains(word) {
+            if words[..at].contains(word) {
                 return Err(format!(
                     "REFUSED: the Node capability '{word}' is named twice"
                 ));
             }
-            read.push(word.clone());
         }
-        Ok(read)
+        Ok(words)
     }
 
     /// The same declaration with its Node capabilities
@@ -224,10 +229,11 @@ impl Capability {
     /// its name.
     #[must_use]
     pub fn evidence(&self) -> String {
-        let declared = if self.roles.is_empty() {
-            NO_ROLE.to_string()
+        let words = self.words();
+        let declared = if words.is_empty() {
+            NO_ROLE
         } else {
-            self.words()
+            words.as_str()
         };
         format!(
             "{DECLARES}{declared}; {}; authentication and runtime capability \
@@ -256,11 +262,14 @@ impl Capability {
             NO_ROLE | "" => Vec::new(),
             words => NodeRole::declared(words)?,
         };
-        let declared: Vec<String> = Self::named_in(evidence)
+        let declared = Self::named_in(evidence)
             .into_iter()
             .map(str::to_string)
             .collect();
-        Self::of(&roles).with_declared(&declared)
+        Ok(Self {
+            declared: Self::checked(declared)?,
+            ..Self::of(&roles)
+        })
     }
 
     /// The Node capabilities an evidence line says, as it writes them and
@@ -274,8 +283,7 @@ impl Capability {
             .and_then(|rest| rest.split(';').nth(1))
             .map(str::trim)
             .and_then(|named| named.strip_prefix(NODE_CAPABILITIES))
-            .map(|words| words.split(", ").collect())
-            .unwrap_or_default()
+            .map_or_default(|words| words.split(", ").collect())
     }
 
     /// The node as a run lists it: `<name>=receiving+sending`, or the bare
@@ -315,21 +323,24 @@ impl Capability {
     /// read as [`Capability::node_capabilities`] reads them.
     pub fn from_declared_entry(entry: &str) -> (&str, Result<Vec<String>, String>) {
         let (name, said) = entry.split_once('=').unwrap_or((entry, ""));
-        let words: Vec<String> = said
+        let words = said
             .split('+')
             .map(str::trim)
             .filter(|word| !word.is_empty())
             .map(str::to_string)
             .collect();
-        (name.trim(), Self::node_capabilities(&words))
+        (name.trim(), Self::checked(words))
     }
 
     fn joined(&self, separator: &str) -> String {
-        self.roles
-            .iter()
-            .map(|role| role.name())
-            .collect::<Vec<&str>>()
-            .join(separator)
+        let mut joined = String::new();
+        for role in &self.roles {
+            if !joined.is_empty() {
+                joined.push_str(separator);
+            }
+            joined.push_str(role.name());
+        }
+        joined
     }
 }
 

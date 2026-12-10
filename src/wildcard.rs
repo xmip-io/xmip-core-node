@@ -36,16 +36,20 @@ pub fn has_wildcard(pattern: &str) -> bool {
 /// is beneath it; being beneath is [`Scope::contains`], a different question.
 #[must_use]
 pub fn matches(candidate: &str, pattern: &str) -> bool {
-    let text: Vec<char> = normal(candidate).chars().collect();
-    let pattern: Vec<char> = normal(pattern).chars().collect();
-
-    like(&text, &pattern)
+    like(&normal(candidate), &normal(pattern))
 }
 
 /// A scope as the comparison reads it: its segments joined by `/`, without
-/// the scheme, the authority or an empty segment.
-fn normal(scope: &str) -> String {
-    Scope::new(scope).segments().collect::<Vec<_>>().join("/")
+/// the scheme, the authority or an empty segment, as characters.
+fn normal(scope: &str) -> Vec<char> {
+    let mut normal = Vec::with_capacity(scope.len());
+    for segment in Scope::new(scope).segments() {
+        if !normal.is_empty() {
+            normal.push('/');
+        }
+        normal.extend(segment.chars());
+    }
+    normal
 }
 
 /// `-like` itself: `*` for any run of characters including none, `?` for

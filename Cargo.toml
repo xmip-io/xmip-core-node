@@ -20,3 +20,4 @@ codec = { workspace = true }
 configure = { workspace = true, features = ["test-support"] }
 
 [lints]
+workspace = true
